@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>MediControl — Sistema de Gestión de Consultorio</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- VISTA DE ACCESO / REGISTRO / PORTAL PÚBLICO DE CITAS -->
+  <section id="auth-view" class="auth-shell">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-badge">VS</div>
+        <div>
+          <h1>CLINICVIDAYSALUD</h1>
+          <p>Gestión Clínica, Citas y Expedientes</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button id="tab-login" class="auth-tab active" type="button" onclick="controller.switchAuthTab('login')">
+          Acceso Personal
+        </button>
+        <button id="tab-register" class="auth-tab" type="button" onclick="controller.switchAuthTab('register')">
+          Registrarse
+        </button>
+        <button id="tab-patient" class="auth-tab" type="button" onclick="controller.switchAuthTab('patient')">
+          Agendar Cita
+        </button>
+      </div>
+
+      <!-- Formulario Login -->
+      <form id="login-form" class="auth-panel active" onsubmit="controller.handleLogin(event)">
+        <div class="form-group">
+          <label for="login-username">Usuario</label>
+          <input id="login-username" type="text" required placeholder="Ingresa tu usuario" autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Contraseña</label>
+          <div class="password-wrapper">
+            <input id="login-password" type="password" required placeholder="••••••••" autocomplete="current-password" />
+            <button
+              type="button"
+              class="toggle-password-btn"
+              onclick="controller.togglePasswordVisibility('login-password', this)"
+              aria-label="Mostrar u ocultar contraseña"
+            >
+              👁️
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Iniciar Sesión</button>
+      </form>
+
+      <!-- Formulario de Registro de Usuario -->
+      <form id="register-form" class="auth-panel" onsubmit="controller.handlePublicRegister(event)">
+        <div class="info-banner">
+          Crea una cuenta nueva para iniciar sesión y administrar registros en MediControl.
+        </div>
+        <div class="form-group">
+          <label for="pub-reg-name">Nombre completo *</label>
+          <input id="pub-reg-name" type="text" required placeholder="Ej: Oscar Mauricio Sánchez" />
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="pub-reg-username">Nombre de usuario *</label>
+            <input id="pub-reg-username" type="text" required placeholder="Ej: msanchez" />
+          </div>
+          <div class="form-group">
+            <label for="pub-reg-password">Contraseña *</label>
+            <div class="password-wrapper">
+              <input id="pub-reg-password" type="password" required minlength="4" placeholder="Mínimo 4 caracteres" />
+              <button
+                type="button"
+                class="toggle-password-btn"
+                onclick="controller.togglePasswordVisibility('pub-reg-password', this)"
+                aria-label="Mostrar u ocultar contraseña"
+              >
+                👁️
+              </button>
+            </div>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Crear Cuenta</button>
+      </form>
+
+      <!-- Formulario Público para Pacientes -->
+      <form id="patient-booking-form" class="auth-panel" onsubmit="controller.handlePublicAppointment(event)">
+        <div class="info-banner">
+          Agenda tu cita en segundos. Al confirmar podrás enviarla directo al WhatsApp del consultorio.
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="pub-nombre">Nombre completo *</label>
+            <input id="pub-nombre" type="text" required placeholder="Ej: Lucía Fernanda Rivas" />
+          </div>
+          <div class="form-group">
+            <label for="pub-telefono">Teléfono / WhatsApp *</label>
+            <input id="pub-telefono" type="tel" required placeholder="Ej: 7788-9900" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="pub-fecha">Fecha deseada *</label>
+            <input id="pub-fecha" type="date" required />
+          </div>
+          <div class="form-group">
+            <label for="pub-hora">Hora deseada *</label>
+            <input id="pub-hora" type="time" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="pub-motivo">Motivo de consulta *</label>
+          <input id="pub-motivo" type="text" required placeholder="Ej: Chequeo general, dolor de garganta..." />
+        </div>
+        <div class="form-group">
+          <label class="checkbox-inline">
+            <input id="pub-whatsapp-check" type="checkbox" checked />
+            <span>Deseo enviar la confirmación por enlace a WhatsApp</span>
+          </label>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Confirmar Solicitud de Cita</button>
+
+        <div id="public-confirmation-box" class="confirmation-box hidden"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- APLICACIÓN PRINCIPAL -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-badge">VS</div>
+        <div>
+          <div class="sidebar-title">CLINICVIDAYSALUD</div>
+          <div id="clinic-wa-label" class="sidebar-sub">WhatsApp: +503 7000-0000</div>
+        </div>
+      </div>
+
+      <nav id="nav-menu" class="nav-menu">
+        <button class="nav-item active" data-module="dashboard" onclick="controller.navigateTo('dashboard')">
+          <span>Panel General</span>
+        </button>
+        <button class="nav-item" data-module="appointments" onclick="controller.navigateTo('appointments')">
+          <span>Agenda de Citas</span>
+        </button>
+        <button class="nav-item" data-module="patients" onclick="controller.navigateTo('patients')">
+          <span>Pacientes</span>
+        </button>
+        <button class="nav-item" data-module="consultations" onclick="controller.navigateTo('consultations')">
+          <span>Consultas Médicas</span>
+        </button>
+        <button class="nav-item" data-module="users" onclick="controller.navigateTo('users')">
+          <span>Usuarios y Privacidad</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-chip">
+          <div id="current-user-name" class="user-name">Usuario</div>
+          <div id="current-user-role" class="user-role">Rol</div>
+        </div>
+        <button class="btn btn-outline btn-sm btn-full" onclick="controller.logout()">Cerrar Sesión</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-only" onclick="controller.toggleSidebar()" aria-label="Menú">☰</button>
+          <h2 id="page-title">Panel General</h2>
+        </div>
+        <div class="topbar-right">
+          <button id="install-app-btn" class="btn btn-ghost btn-sm hidden" onclick="controller.installPWA()">
+            Instalar App
+          </button>
+          <button class="btn btn-ghost btn-sm" onclick="controller.openPatientPortalPreview()">Portal Paciente</button>
+          <button id="topbar-pdf-btn" class="btn btn-primary btn-sm" onclick="controller.exportCurrentModulePDF()">
+            Exportar PDF
+          </button>
+        </div>
+      </header>
+
+      <main id="content-area" class="content-area"></main>
+    </div>
+  </div>
+
+  <!-- MODAL GENÉRICO -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" onclick="controller.closeModalOnBackdrop(event)">
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="modal-title">Detalle</h3>
+        <button class="icon-btn" onclick="controller.closeModal()" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="models/clinicModel.js"></script>
+  <script src="views/clinicView.js"></script>
+  <script src="controllers/clinicController.js"></script>
+</body>
+</html>
